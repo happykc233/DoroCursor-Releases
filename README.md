@@ -1,34 +1,80 @@
-# Doro 与欧润吉
+# Doro 与欧润吉 🍊 Doro & Orange · Doro とオレンジ
 
-一只住在桌面上的 Doro，追着变成橘子的鼠标跑。
+**[简体中文](#简体中文)　·　[English](#english)　·　[日本語](#日本語)**
 
-**[下载 Windows 64 位正式版 · DoroCursor.exe](https://github.com/happykc233/DoroCursor-Releases/releases/latest/download/DoroCursor.exe)**　·　[版本说明与文件校验值](https://github.com/happykc233/DoroCursor-Releases/releases/latest)
+## 简体中文
 
-免费使用，免安装。适用于 Windows x64，已包含运行所需的组件。请先阅读下方使用说明和许可。
+**鼠标变成小橘子，Doro 追着它满桌面跑。** 停下来等她靠近，轻点左键，她就会咬一口，头顶冒出小爱心。
 
-## 第一次见面
+**[下载 Windows 64 位正式版 · DoroCursor.exe](https://github.com/happykc233/DoroCursor-Releases/releases/latest/download/DoroCursor.exe)**　·　[版本说明与校验值](https://github.com/happykc233/DoroCursor-Releases/releases/latest)
 
-1. 把 `DoroCursor.exe` 放进一个长期保留的文件夹，双击打开。已经在使用旧版时，请先从右下角的橘子图标退出旧版。
-2. 关掉设置窗口，在桌面空白处移动鼠标。停下来，等 Doro 靠近，轻点左键，她会咬一口橘子、冒出小爱心。
-3. 还想试试别的动作？按住左键拖远一点，等她咬住再松手。也可以双击右下角的小橘子，在 **动作** 页看 24 个动作的演示和触发方法。
+免费，免安装。请先阅读下方使用许可。升级时，先右键任务栏右下角的小橘子，选 **退出软件**。双击新版即可运行。开过自启动时，请在原位置替换旧文件。想换目录，先在旧版关闭自启动，再从新版开启。只需下载 EXE，GitHub 自动生成的两个压缩包里只有使用说明。
 
-鼠标点击和拖动依然会传给下方的窗口。请在空白处试动作，避开按钮和文件。当指针变成文字光标、小手或调整窗口大小的箭头时，Doro 会暂时让开。
+### 和 Doro 玩一会儿
 
-## 设置、暂停和退出
+| 试试这个 | 怎么做 |
+| --- | --- |
+| 🍊 拔河冒汗 | 按住左键拖动，等她咬住，再快速拖远、往回收一点，松开左键。橘子拉得越长，弹回来时就越有劲。 |
+| 💫 绕圈坐晕 | 松开鼠标按键，在她身边连续画三个小圈。她会晕乎乎地坐下，站起来后先小跑几步。 |
+| 💤 打个盹 | 等 Doro 停稳，松开按键，静置 90 秒。她睡着后，慢慢移动超过一个橘子的宽度，就能叫醒她。 |
 
-- **调大小和速度**　双击小橘子打开设置，切到 **常规**，还可以调透明度、开关点击小白点、切换中英日三种语言。找不到小橘子时，点时钟旁的 **∧**。
-- **临时恢复系统鼠标**　右键小橘子，点 **暂停**。点 **恢复** 就能继续。
-- **彻底退出**　右键小橘子，点 **退出软件**。点设置窗口的 **×** 只会收起窗口。
-- **移除程序**　如果开过自启动，先在 **常规** 里关闭，再退出并删除程序。个人设置仍会保留在这台电脑上。
+点击和拖动依然会传给下面的窗口，请在桌面空白处试。指针变成文字光标、小手或调整大小的箭头时，Doro 会暂时让开。
 
-## 隐私与下载
+- **设置和语言**　双击右下角的小橘子，找不到时点时钟旁的 **∧**。在 **常规** 调大小、透明度、追赶速度和点击白点。点地球图标切换语言。**动作** 里有 24 个演示和触发方法。
+- **暂停和退出**　右键小橘子，点 **暂停** 恢复系统指针，点 **恢复** 继续。设置窗口的 **×** 只收起窗口。彻底关闭请选 **退出软件**。删除程序前请先关掉自启动。
+- **隐私**　程序在内存中短暂处理鼠标位置和按键状态，不把鼠标轨迹写入文件或上传。设置保存在当前 Windows 用户下。开机自启动默认关闭。两个同名进程中，一个负责在主程序异常退出时恢复系统鼠标。
+- **使用许可**　免费使用成品。使用或分发前，请阅读并同意适用的 [Microsoft .NET 库许可](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) 和[组件许可](https://github.com/dotnet/core/blob/main/license-information-windows.md)，对可再分发组件提供至少与原条款同等的保护。如不同意，请勿使用或分发。第三方声明已内置。程序未签名，请核对下载来源和 SHA-256，保留系统防护。
 
-Doro 根据鼠标位置和按键状态实时做动作。应用不会把鼠标轨迹写入日志或上传，设置保存在当前 Windows 用户下。开机自启动默认关闭。运行时可能看到两个同名进程，其中一个负责在主程序异常结束时恢复系统鼠标。
+---
 
-此版没有数字签名。请从本页上方的链接下载，遇到安全警告请先核对来源和版本说明中的 SHA-256 校验值。请勿关闭系统防护。
+## English
 
-## 使用许可
+**Your pointer turns into an orange, and Doro chases it across your desktop.** Wait for her to catch up, then left-click. She takes a bite and little hearts float up.
 
-本程序供免费使用。本页仅提供成品下载。程序版权 © 2026 happykc233。角色、模型和第三方组件的相关权利归各自权利人所有。
+**[Download for Windows x64 · DoroCursor.exe](https://github.com/happykc233/DoroCursor-Releases/releases/latest/download/DoroCursor.exe)**　·　[Release notes & checksum](https://github.com/happykc233/DoroCursor-Releases/releases/latest)
 
-程序包含 Microsoft .NET 和第三方组件。使用或分发前，请阅读并同意适用的 [Microsoft .NET 库许可条款](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) 和[相关组件许可](https://github.com/dotnet/core/blob/main/license-information-windows.md)。使用或分发内含的可再分发组件时须提供至少与原条款同等的保护。如不同意，请勿使用或分发。第三方声明已随程序内置。
+Free to use. No installation needed. Read the terms below first. To update, right-click the orange in the system tray and choose **Quit**. Double-click the new EXE to run it. If you use **Start with Windows**, replace the old file in the same folder. To move it, turn startup off in the old version first, then turn it back on in the new one. The EXE is all you need. GitHub’s two automatic archives contain only this guide.
+
+### Play with Doro
+
+| Try this | How it works |
+| --- | --- |
+| 🍊 Tug of war | Hold the left button and drag until she bites. Pull away quickly, ease back a little, then release. The farther you stretch the orange, the harder it bounces back. |
+| 💫 Dizzy spell | With all buttons released, move the orange in three tight circles around Doro. She’ll sit down in a daze and take a few slow steps when she gets up. |
+| 💤 Nap time | Wait for Doro to stop. Release all buttons and keep still for 90 seconds. To wake her, slowly move the pointer more than one orange width. |
+
+Clicks and drags still reach the window underneath. Try these on an empty part of your desktop. Doro steps aside when the pointer changes to a text, link or resize cursor.
+
+- **Settings & language**　Double-click the orange in the system tray. If it’s hidden, select **∧** next to the clock. In **General**, adjust size, opacity, chase speed and the white click marker. Use the globe to switch languages. **Actions** shows 24 demos and how to trigger them.
+- **Pause & quit**　Right-click the orange and choose **Pause** to bring back the system pointer or **Resume** to keep playing. **×** hides the settings window. Choose **Quit** to exit. Turn off **Start with Windows** before removing the app.
+- **Privacy**　The app briefly holds mouse positions and button states in memory. It never saves mouse trails to disk or uploads them. Settings stay in your Windows account. Startup is off by default. A second process helps restore your pointer if the main app stops unexpectedly.
+- **Terms**　The app is free to use. Before use or distribution, read and accept the applicable [Microsoft .NET Library terms](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) and [component licenses](https://github.com/dotnet/core/blob/main/license-information-windows.md). Provide at least the same protections for redistributable components. If you disagree, do not use or distribute the app. Third-party notices are included. The EXE is unsigned. Check the source and SHA-256, and keep system protection on.
+
+---
+
+## 日本語
+
+**マウスポインターがオレンジに変わると、Doro がデスクトップを駆け回り、追いかけてきます。** 追いついたところで左クリック。オレンジをパクッとかじると、小さなハートがふわっと浮かびます。
+
+**[Windows x64 版をダウンロード · DoroCursor.exe](https://github.com/happykc233/DoroCursor-Releases/releases/latest/download/DoroCursor.exe)**　·　[更新内容とチェックサム](https://github.com/happykc233/DoroCursor-Releases/releases/latest)
+
+無料で使えます。インストールは不要です。先に下記の利用条件をご確認ください。更新する場合は、通知領域のオレンジを右クリックして **「終了」** を選びます。新しい EXE をダブルクリックすると起動します。自動起動を使っている場合は、元の場所でファイルを置き換えてください。保存先を変えるときは、旧版で自動起動をオフにしてから、新版でオンにします。必要なのは EXE だけです。GitHub が自動生成する 2 つの圧縮ファイルには、この説明書だけが入っています。
+
+### Doro と遊ぼう
+
+| 遊び方 | 操作 |
+| --- | --- |
+| 🍊 汗だく綱引き | 左ボタンを押したままドラッグし、かじりついたら素早く引っ張ります。少し戻してからボタンを離します。長く伸ばすほど、勢いよく跳ね返ります。 |
+| 💫 目が回ってぺたん | ボタンを押さずに、Doro を囲むように小さな円を続けて 3 回描きます。目を回して座り込み、立ち上がるとゆっくり走り出します。 |
+| 💤 お昼寝 | Doro が止まったらボタンを離し、そのまま 90 秒待ちます。眠ったらオレンジ 1 個分の幅を超えてゆっくり動かすと、目を覚まします。 |
+
+クリックやドラッグは下のウィンドウにも届きます。デスクトップの何もない場所でお試しください。文字入力、リンク、サイズ変更用のポインターに変わると、Doro は一時的に姿を消します。
+
+- **設定と言語**　通知領域のオレンジをダブルクリックします。見当たらないときは時計の横の **∧** を押してください。**「一般」** では大きさ、不透明度、追いかける速さ、クリック位置の白い点を調整できます。地球のアイコンで言語を切り替えられます。**「アクション」** では 24 種類の動きと操作方法を確認できます。
+- **一時停止と終了**　オレンジを右クリックし、**「一時停止」** で通常のポインターに戻し、**「再開」** で遊びを続けられます。**×** は設定画面だけを閉じます。アプリを閉じるには **「終了」** を選びます。削除前に **「Windows と一緒に起動」** をオフにしてください。
+- **プライバシー**　マウスの位置やボタンの状態はメモリ上で一時的に処理します。移動の軌跡をファイルに保存したり、外部に送信したりしません。設定は現在の Windows ユーザーごとに保存され、自動起動は初期状態でオフです。もう一つのプロセスは、アプリが異常終了したときにポインターを元に戻すためのものです。
+- **利用条件**　アプリは無料でご利用いただけます。使用または配布の前に、適用される [Microsoft .NET ライブラリの使用許諾条件](https://dotnet.microsoft.com/en-us/dotnet_library_license.htm) と[各コンポーネントのライセンス](https://github.com/dotnet/core/blob/main/license-information-windows.md) を確認し、同意してください。再配布可能なコンポーネントには元の条件と同等以上の保護が必要です。同意できない場合は使用・配布をお控えください。第三者の権利に関する表記は同梱されています。EXE は未署名です。配布元と SHA-256 を確認し、セキュリティ保護は有効にしておいてください。
+
+---
+
+© 2026 happykc233 · 角色、模型和第三方组件的权利归各自权利人所有。 · Characters, models and third-party components belong to their respective rights holders. · キャラクター、モデル、第三者のコンポーネントに関する権利は、各権利者に帰属します。
