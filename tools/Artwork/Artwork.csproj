@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <SourcePath Condition="'$(SourcePath)' == ''">$(MSBuildThisFileDirectory)../../src</SourcePath>
+    <AssetsPath Condition="'$(AssetsPath)' == ''">$(MSBuildThisFileDirectory)../../assets</AssetsPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Reuse the current renderer, pose controller and camera. No desktop entry point. -->
+    <Compile Include="$(SourcePath)/*.cs" Exclude="$(SourcePath)/Program.cs" />
+    <EmbeddedResource Include="$(AssetsPath)/doro.bin" LogicalName="doro.bin"
+                      Condition="Exists('$(AssetsPath)/doro.bin')" />
+    <EmbeddedResource Include="$(AssetsPath)/orange.bin" LogicalName="orange.bin"
+                      Condition="Exists('$(AssetsPath)/orange.bin')" />
+  </ItemGroup>
+</Project>

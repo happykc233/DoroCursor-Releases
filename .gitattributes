@@ -1,0 +1,8 @@
+* text=auto eol=lf
+# Retain the original source bytes, including mixed line endings.
+*.cs -text
+*.bin binary
+*.ico binary
+*.png binary
+# Preserve the exact bytes of the notice embedded in the single-file release.
+/assets/ThirdPartyNotices.txt -text
