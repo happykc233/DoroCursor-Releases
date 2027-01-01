@@ -1,5 +1,6 @@
 namespace DoroCursor;
 
+// Historical 2.1.3 control for tests only. No production callers.
 // OLE file drags may replace OCR_NORMAL with an application-owned Move/Copy glyph.
 // Never modify that cursor. During such a drag only, place the orange under it.
 // OS text, hand, resize, wait, forbidden and hidden pointers always win.

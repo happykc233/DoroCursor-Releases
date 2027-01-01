@@ -79,12 +79,14 @@ internal readonly struct Skeleton
     readonly Matrix4x4 shading;
     readonly Vector4 kickSin, kickCos;
     readonly Matrix4x4 chest, pelvis, chestNormal, pelvisNormal;
-    readonly bool flexible;
+    readonly bool flexible,resting;
     readonly SleepSkin sleepSkin;
 
     public Skeleton(Pose pose)
     {
         var action=pose.Sleep.Act;
+        // Focus only drives eyelids. It has no SleepSkin deformation.
+        resting=action is not (SleepAct.None or SleepAct.Focus);
         var motion=action==SleepAct.None ? default : new SleepMotion(pose);
         if(action!=SleepAct.None) pose=motion.Apply(pose);
         this.pose = pose;
@@ -136,7 +138,7 @@ internal readonly struct Skeleton
     public Vector3 OnHead(Vector3 v)
     {
         Vector3 point = Vector3.Transform(v - Neck, head) + Neck;
-        if(pose.Sleep.Act!=SleepAct.None)
+        if(resting)
         {
             var normal=Vector3.Zero;
             sleepSkin.Rest(ref point,ref normal,new Vertex{Point=v},new Joint(v));
@@ -149,6 +151,17 @@ internal readonly struct Skeleton
     {
         Vector3 p = v.Point;
         normal = v.Normal;
+        // Fully weighted head vertices do not need four limb tests or
+        // a blend with the trunk. Retain the original transform order.
+        if(!resting && w.Head==1 && w.Leg==0 && w.Jaw==0 && puff==0 && close==0)
+        {
+            p=Vector3.Transform(p-Neck,head)+Neck;
+            p.Y+=pose.Breath*(p.Y-.07f);
+            point=Vector3.Transform(p-Pivot,body)+Pivot+rise+pose.Reach;
+            normal=HeadNormal(normal);
+            if(pose.LandSquash>0 || flexible)normal=Vector3.Normalize(normal);
+            return;
+        }
         if (w.Leg > 0)
         {
             if (pose.Kick[w.Paw] != 0)
@@ -167,7 +180,7 @@ internal readonly struct Skeleton
             p.Y += w.Leg * (pose.Lift[w.Paw] - pose.Bob + pose.Lean * p.Z);
             p.Z += w.Leg * pose.Swing[w.Paw];
         }
-        if(pose.Sleep.Act!=SleepAct.None)sleepSkin.Apply(ref p,ref normal,w);
+        if(resting)sleepSkin.Apply(ref p,ref normal,w);
         Vector3 unbent=p,unbentNormal=normal;
         if (flexible && w.Head<1)
         {
@@ -213,7 +226,7 @@ internal readonly struct Skeleton
             p = Vector3.Lerp(flexible && w.Head<1 ? trunk:p, Vector3.Transform(p - Neck, head) + Neck, w.Head);
             normal = Vector3.Lerp(flexible && w.Head<1 ? trunkNormal:normal, Vector3.TransformNormal(normal, head), w.Head);
         }
-        if(pose.Sleep.Act!=SleepAct.None)sleepSkin.Rest(ref p,ref normal,v,w);
+        if(resting)sleepSkin.Rest(ref p,ref normal,v,w);
         p.Y += pose.Breath * (p.Y - .07f);
         point = Vector3.Transform(p - Pivot, body) + Pivot + rise + w.Head*pose.Reach;
         if (pose.Plant>0 && w.Sole>0)

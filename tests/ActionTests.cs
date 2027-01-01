@@ -40,13 +40,13 @@ internal static class ActionTests
             }
             var controls=w.PageControls.OfType<SettingsCommand>().ToArray();
             var cards=controls.Where(c=>c.TabIndex is >=10 and <30).OrderBy(c=>c.TabIndex).ToArray();
-            Check(controls.Select(c=>c.TabIndex).Order().SequenceEqual([0,1,2,3,..Enumerable.Range(10,12),30,31]),"Wrong action commands");
+            Check(controls.Select(c=>c.TabIndex).Order().SequenceEqual([0,1,2,3,4,..Enumerable.Range(10,12),30,31]),"Wrong action commands");
             foreach(var cmd in controls.Except(cards))
             {
                 Fits(cmd.Text,cmd.LabelSize*cmd.UiScale,cmd.LabelWidth*cmd.UiScale,cmd.Height);
                 if(cmd.TabIndex==30)Fits("继续",cmd.LabelSize*cmd.UiScale,cmd.LabelWidth*cmd.UiScale,cmd.Height);
             }
-            for(int i=0;i<ActionDemo.Items.Length;i++)
+            for(int i=0;i<HandGallery.First+ActionDemo.PerGroup;i++)
             {
                 var item=ActionCatalog.Get(w.Language,i);
                 var card=cards[i%ActionDemo.PerGroup];

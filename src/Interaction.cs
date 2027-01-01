@@ -54,7 +54,7 @@ internal sealed partial class Interaction
     public int ReleaseLevel { get; private set; }
     public bool Recovering => ReleaseLevel>=2;
 
-    bool down, closing;
+    bool down, closing, onHand;
     double pressedAt, previous;
     Vector2 pressOrigin;
     Frame carried,lastVisible;
@@ -88,14 +88,25 @@ internal sealed partial class Interaction
         history.Reset();
         if(Attached || Recovering || Orbiting || Sitting) Chase=new Chase();
         ClearActions();
-        hidden=rejoin=interrupted=false;
+        hidden=rejoin=interrupted=onHand=false;
         ignoreUntilUp=held;
         lastVisible=default;
     }
 
-    public Frame Step(PointerSample input, int doroHeight=90, int orangeWidth=30, float speed=1, float opacity=.7f)
+    public Frame Step(PointerSample input, int doroHeight=90, int orangeWidth=30, float speed=1, float opacity=.7f,
+        bool hand=false)
     {
-        history.Record(input);
+        bool crossedPress=onHand && !hand && history.Held;
+        if(onHand && !hand)history.Reset();
+        if(hand && !onHand)
+        {
+            // Keep the last painted position on release. Ordinary pursuit retains its gait.
+            if(Attached || Recovering || Orbiting || Sitting)Chase=Chase.AfterRelease(lastVisible,input);
+            ClearActions();
+            if(idle.Cycle==null)idle.Stop();
+        }
+        onHand=hand;
+        history.Record(input,allowTap:!hand && !crossedPress);
         if(!input.Visible)
         {
             idle.Cycle?.Expire(input.Time);
@@ -151,6 +162,20 @@ internal sealed partial class Interaction
                 Chase=Chase.AfterWake(upright,input);
             else
                 Chase.RestAt(input.Position);
+        }
+        if(hand)
+        {
+            // The hand's buttons stay in PointerFrame. No orange gestures here.
+            down=Dragging=false;
+            ignoreUntilUp=input.Left;
+            previous=input.Time;
+            return lastVisible=Chase.Step(input,doroHeight,orangeWidth,speed,opacity) with {FxBounds=input.Bounds};
+        }
+        // A press carried across the boundary is a drag, never a new click.
+        // Give the chase one visible sample before allowing jaw contact.
+        if(crossedPress && input.Left){
+            FollowHeld(input);
+            returned=true;
         }
         if(!input.Left) ignoreUntilUp=false;
         if(ignoreUntilUp) input=input with {Left=false};

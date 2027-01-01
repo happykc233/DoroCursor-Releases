@@ -15,9 +15,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NuGetAudit>false</NuGetAudit>
-    <Version>2.1.3</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <FileVersion>2.1.3.0</FileVersion>
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <AssemblyTitle>Doro 与欧润吉</AssemblyTitle>
     <Description>实时 3D 鼠标</Description>
@@ -25,6 +23,22 @@
     <Copyright>Copyright © 2026 happykc233</Copyright>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);WITH_ASSETS;HAND_REVIEW</DefineConstants>
+    <StartupObject>DoroCursor.Program</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup Label="DesktopRelease">
+    <DefineConstants>$(DefineConstants);DESKTOP_RELEASE</DefineConstants>
+    <Version>2.2.0</Version>
+    <FileVersion>2.2.0.0</FileVersion>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../tests/*.cs" />
+    <EmbeddedResource Include="../tests/story.csv" LogicalName="story.csv" />
+    <EmbeddedResource Include="../tests/HandRoute.csv" LogicalName="HandRoute.csv" />
+    <EmbeddedResource Include="../tests/film015.csv.gz" LogicalName="film015.csv.gz" />
+  </ItemGroup>
   <Import Project="../assets/Resources.props" />
   <ItemGroup>
     <RequiredAsset Include="ThirdPartyNotices.txt" />

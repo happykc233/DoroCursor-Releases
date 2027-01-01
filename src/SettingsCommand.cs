@@ -20,7 +20,7 @@ internal sealed class SettingsCommand : Control
         }
     }
     bool Tab=>TabIndex<2;
-    bool Group=>TabIndex is 2 or 3;
+    bool Group=>TabIndex is 2 or 3 or 4;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal int ActionIndex { get;set; }
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -197,6 +197,11 @@ internal sealed class SettingsCommand : Control
                 g.DrawBezier(pen,9,4,2,6,-4,-3,-1,-10);
                 g.DrawLine(pen,7,-9,7,-3);
                 g.DrawLine(pen,4,-6,10,-6);
+                break;
+            case 4:
+                g.DrawLines(pen,[new PointF(-5,5),new PointF(-9,-1),new PointF(-8,-3),new PointF(-4,0),new PointF(-4,-8)]);
+                g.DrawArc(pen,-4,-10,4,4,180,180);
+                g.DrawLines(pen,[new PointF(0,-8),new PointF(0,-2),new PointF(2,-3),new PointF(8,-1),new PointF(8,4),new PointF(5,9),new PointF(-2,9),new PointF(-5,5)]);
                 break;
             case 30 when Playing:
                 SettingsArt.Fill(g,color,-6,-7,4,14,2);

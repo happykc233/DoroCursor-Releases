@@ -14,7 +14,7 @@ internal static class GlyphProbe
         foreach(bool bold in new[]{true,false})
         {
             string text=string.Concat(TextCatalog.Translations.Keys.Select(k=>TextCatalog.Fmt(language,k)));
-            for(int i=0;i<24;i++)
+            for(int i=0;i<HandGallery.First+ActionDemo.PerGroup;i++)
             {
                 var item=ActionCatalog.Get(language,i);
                 text+=item.Name+item.How+item.Detail;

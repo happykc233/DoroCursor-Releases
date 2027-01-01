@@ -57,7 +57,7 @@ internal static partial class LocaleTests
             }
             var cards=w.PageControls.OfType<SettingsCommand>().Where(c=>c.TabIndex is >=10 and <30).OrderBy(c=>c.TabIndex).ToArray();
             Check(cards.Length==12,"Card count");
-            for(int i=0;i<24;i++)
+            for(int i=0;i<HandGallery.First+ActionDemo.PerGroup;i++)
             {
                 var item=ActionCatalog.Get(language,i);
                 var card=cards[i%12];

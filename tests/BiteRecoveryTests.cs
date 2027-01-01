@@ -29,7 +29,7 @@ internal static class BiteRecoveryTests
                 Frame At(double time,bool down)
                 {
                     var f=interaction.Step(new(target,area,time,down),height,width,speed,opacity);
-                    if(f.Orange!=target || Desktop.LayeredOrange(f,false) || interaction.Dragging || interaction.Attached)
+                    if(f.Orange!=target || Desktop.LayeredOrange(f) || interaction.Dragging || interaction.Attached)
                         issues.Add("stationary click displaced centre or became a drag");
                     return f;
                 }

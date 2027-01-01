@@ -5,30 +5,57 @@ internal sealed partial class SettingsWindow
 {
     internal UiLanguage Language {get;private set;}
     internal LanguagePicker Picker {get;private set;}=null!;
+    internal FrameRatePicker? RatePicker {get;private set;}
     string? languageProblem;
+    void UpdateRate()
+    {
+        if(RatePicker!=null&&IsHandleCreated&&!Disposing)
+            RatePicker.Apply(Language,Preferences.FrameRate,FrameRates.ForWindow(Handle));
+    }
+    void ClosePickers()
+    {
+        Picker.Close();
+        RatePicker?.Close();
+    }
     void SetupLanguage()
     {
         Picker=new(Choose);
         Controls.Add(Picker);
-        MouseDown+=(_,_)=>Picker.Close();
-        Deactivate+=(_,_)=>Picker.Close();
-        VisibleChanged+=(_,_)=>Picker.Close();
-        Resize+=(_,_)=>{if(WindowState==FormWindowState.Minimized)Picker.Close();};
+        if(store is IDesktopSwitch)
+        {
+            RatePicker=new(rate=>Commit(SettingsField.FrameRate,rate)){TabIndex=10};
+            fields[SettingsField.Autorun].TabIndex=9;
+            Picker.TabIndex=11;
+            fields[SettingsField.Reset].TabIndex=12;
+            ScaleButton.TabIndex=13;
+            RatePicker.Opening+=UpdateRate;
+            Controls.Add(RatePicker);
+            Activated+=(_,_)=>UpdateRate();
+            ResizeBegin+=(_,_)=>ClosePickers();
+            ResizeEnd+=(_,_)=>UpdateRate();
+        }
+        MouseDown+=(_,_)=>ClosePickers();
+        Deactivate+=(_,_)=>ClosePickers();
+        VisibleChanged+=(_,_)=>{ClosePickers();if(Visible)UpdateRate();};
+        Resize+=(_,_)=>{if(WindowState==FormWindowState.Minimized)ClosePickers();};
         ApplyLanguage(ReadLanguage(UiLanguage.Chinese));
     }
 
     partial void OnPageChanged()
     {
-        Picker.Close();
+        ClosePickers();
         Picker.Visible=!ActionsVisible;
+        if(RatePicker!=null)RatePicker.Visible=!ActionsVisible;
     }
 
     partial void LanguageKey(Keys key,ref bool handled)
     {
-        if(ActionsVisible||!(Picker.Focused||Picker.Expanded))return;
+        if(ActionsVisible)return;
+        SettingsPicker active=RatePicker is {Focused:true} or {Expanded:true}?RatePicker:Picker;
+        if(!active.Focused&&!active.Expanded)return;
         if(key is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.Home or Keys.End or Keys.Enter or Keys.Space)
             RevealFocus();
-        handled=Picker.Command(key);
+        handled=active.Command(key);
     }
 
     UiLanguage ReadLanguage(UiLanguage lastKnown)
@@ -43,7 +70,7 @@ internal sealed partial class SettingsWindow
 
     internal void Choose(UiLanguage language)
     {
-        Picker.Close();
+        ClosePickers();
         if(language==Language&&languageProblem==null)return;
         try
         {
@@ -64,9 +91,15 @@ internal sealed partial class SettingsWindow
         Language=language;
         Picker.Apply(language);
         AccessibleDescription=SaveStatus;
-        if(store is WindowsSettings)TextCatalog.SetDesktopLanguage(language);
-        Text=AccessibleName=Local("Doro 与欧润吉")+" · "+Local("鼠标设置");
+        if(store is WindowsSettings or IDesktopSwitch)TextCatalog.SetDesktopLanguage(language);
+        Text=AccessibleName=Local("Doro 与欧润吉")+" · "+
+            (store is BetaSettings ? BetaSettings.Title(language)+" · " : "")+Local("鼠标设置");
         foreach(var field in fields)field.Apply(Language);
+        if(store is IDesktopSwitch)
+        {
+            var toggle=fields[SettingsField.Startup];
+            toggle.Text=toggle.AccessibleName=BetaSettings.Switch(language);
+        }
         void Set(Control c,string key)
         {
             c.Text=c.AccessibleName=Local(key);
@@ -78,6 +111,7 @@ internal sealed partial class SettingsWindow
         Set(captionButtons[2],"关闭");
         Set(tabs[0],"常规");Set(tabs[1],"动作");
         Set(groups[0],"日常互动");Set(groups[1],"待机与睡眠");
+        groups[2].Text=groups[2].AccessibleName=HandGalleryCopy.Title(Language);
         Set(play,Playing?"暂停":"继续");Set(replay,"重播");
         RefreshActionCards();
     }
@@ -93,7 +127,7 @@ internal sealed partial class SettingsWindow
         int x=P(Math.Clamp(w/UiScale*.022f,15,34));
         g.InterpolationMode=InterpolationMode.HighQualityBicubic;
         g.DrawImage(logo,new Rectangle(x,(h-logoWidth)/2,logoWidth,logoWidth));
-        Label(g,Local("Doro 与欧润吉"),23,SettingsArt.Dark,
+        Label(g,store is BetaSettings ? "Doro · "+BetaSettings.Title(Language) : Local("Doro 与欧润吉"),23,SettingsArt.Dark,
             new Rectangle(x+logoWidth+P(2),0,tabs[0].Left-x-logoWidth-P(6),h),true,StringAlignment.Near);
     }
 

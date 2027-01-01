@@ -60,7 +60,7 @@ internal sealed partial class SettingsWindow
         target.DrawImageUnscaled(backdrop,LeftPane.Location);
     }
 
-    static void Shadow(Graphics g,float x,float y,float w,float h,float strength)
+    internal static void Shadow(Graphics g,float x,float y,float w,float h,float strength)
     {
         using var shadow=new GraphicsPath();
         shadow.AddEllipse(x-w/2,y-h/2,w,h);

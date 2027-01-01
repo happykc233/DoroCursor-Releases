@@ -370,8 +370,8 @@ internal static class SlingTests
         int ordinary=r.Orange(plain).Width;
         int firstGrip=r.Orange(plain with {GripAge=0}).Width;
         Check(firstGrip>ordinary && r.Orange(plain).Width==ordinary,"Stale extended surface on release");
-        Check(Desktop.LayeredOrange(f,false)&&Desktop.LayeredOrange(f,true),"Long fruit used cursor bitmap");
-        Check(!Desktop.LayeredOrange(new(default,default,default),false),"Idle should use normal cursor");
+        Check(Desktop.LayeredOrange(f),"Long fruit used cursor bitmap");
+        Check(!Desktop.LayeredOrange(new(default,default,default)),"Idle should use normal cursor");
         using var mask=DesktopCursor.Blank();
         Check(mask.Width==3 && mask.GetPixel(1,1).A<=1,"Double fruit");
         int minWidth=1000;

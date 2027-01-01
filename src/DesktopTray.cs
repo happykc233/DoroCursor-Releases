@@ -6,7 +6,8 @@ namespace DoroCursor;
 internal sealed class DesktopTray : NativeWindow, IDisposable
 {
     internal const string WindowName="DoroCursor.Tray.1";
-    internal const int Settings=1, Pause=2, Quit=3, Lock=4, Unlock=5, Sleep=6, Wake=7;
+    internal const string BetaWindowName="DoroCursor.Tray.HandBeta.1";
+    internal const int Settings=1, Pause=2, Quit=3, Lock=4, Unlock=5, Sleep=6, Wake=7, TestHand=8, PanelMode=9;
     [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(nint window,uint flags);
     [DllImport("wtsapi32.dll")] static extern bool WTSUnRegisterSessionNotification(nint window);
     readonly bool sessionRegistered;
@@ -41,18 +42,21 @@ internal sealed class DesktopTray : NativeWindow, IDisposable
     readonly uint recreated = RegisterWindowMessage("TaskbarCreated");
     readonly Action<int> command;
     readonly Func<bool> paused;
-    readonly bool settingsEnabled;
+    readonly Func<bool>? panelMode;
+    readonly bool settingsEnabled,beta;
     Notice notice;
-    internal DesktopTray(Bitmap fruit,Action<int> command,Func<bool> paused,bool settingsEnabled)
+    internal DesktopTray(Bitmap fruit,Action<int> command,Func<bool> paused,bool settingsEnabled,bool beta=false,Func<bool>? panelMode=null)
     {
         this.command=command;
         this.paused=paused;
+        this.panelMode=panelMode;
         this.settingsEnabled=settingsEnabled;
-        CreateHandle(new CreateParams { Caption=WindowName, Style=unchecked((int)0x80000000),ExStyle=0x80 });
+        this.beta=beta;
+        CreateHandle(new CreateParams { Caption=beta?BetaWindowName:WindowName, Style=unchecked((int)0x80000000),ExStyle=0x80 });
         notice=new Notice
         {
             Size=Marshal.SizeOf<Notice>(), Window=Handle, Id=1, Flags=7, Message=Callback,
-            Icon=DesktopCursor.Check(fruit.GetHicon()), Tip=Labels(TextCatalog.DesktopLanguage,false).Tip, Info="", Title=""
+            Icon=DesktopCursor.Check(fruit.GetHicon()), Tip=Tip(TextCatalog.DesktopLanguage), Info="", Title=""
         };
         if (!Shell_NotifyIcon(0,ref notice))
         {
@@ -66,22 +70,24 @@ internal sealed class DesktopTray : NativeWindow, IDisposable
         TextCatalog.DesktopLanguageChanged+=UpdateTip;
     }
 
-    internal static void Reopen()
+    internal static bool Reopen(bool beta=false)
     {
         // The first process owns the mutex before the cursor guard and tray
         // are ready. Wait only in the second process, with a bounded timeout
         // for a first launch which fails during the guard's 8-second startup.
         long deadline=Environment.TickCount64+9000;
-        nint h=FindWindow(null,WindowName);
+        string caption=beta?BetaWindowName:WindowName;
+        nint h=FindWindow(null,caption);
         while(h==0&&Environment.TickCount64<deadline)
         {
+            if(FindWindow(null,beta?WindowName:BetaWindowName)!=0)return false;
             Thread.Sleep(40);
-            h=FindWindow(null,WindowName);
+            h=FindWindow(null,caption);
         }
-        if(h==0) return;
+        if(h==0)return false;
         GetWindowThreadProcessId(h,out int pid);
         AllowSetForegroundWindow(pid);
-        PostMessage(h,Command,Settings,0);
+        return PostMessage(h,Command,Settings,0);
     }
     internal static (string Tip,string Settings,string Pause,string Quit) Labels(UiLanguage language,bool paused)
     {
@@ -89,26 +95,36 @@ internal sealed class DesktopTray : NativeWindow, IDisposable
         return (L("Doro 与欧润吉"),L("打开设置"),L(paused?"恢复":"暂停"),L("退出软件"));
     }
 
+    static string BetaText(UiLanguage language,string zh,string en,string ja)=>
+        language switch { UiLanguage.English=>en, UiLanguage.Japanese=>ja, _=>zh };
+    string Tip(UiLanguage language)=>!beta ? Labels(language,false).Tip :
+        paused() ? BetaText(language,"Doro 小手测试版（已暂停）","Doro Hand Beta (paused)","Doro ハンドテスト（一時停止中）")
+            : BetaText(language,"Doro 小手测试版","Doro Hand Beta","Doro ハンドテスト");
+    internal void RefreshStatus()=>UpdateTip(TextCatalog.DesktopLanguage);
+
     void UpdateTip(UiLanguage language)
     {
-        notice.Tip=Labels(language,false).Tip;
+        notice.Tip=Tip(language);
         // Keep the existing icon, command IDs, callback HWND and pause state.
         if(!Shell_NotifyIcon(1,ref notice))Shell_NotifyIcon(0,ref notice);
     }
 
-    internal static nint BuildMenu(UiLanguage language,bool settingsEnabled,bool paused)
+    internal static nint BuildMenu(UiLanguage language,bool settingsEnabled,bool paused,bool beta=false,bool forcePanels=false)
     {
         var labels=Labels(language,paused);
         nint menu=DesktopCursor.Check(CreatePopupMenu());
         AppendMenu(menu,settingsEnabled?0u:1u,Settings,labels.Settings);
-        AppendMenu(menu,0,Pause,labels.Pause);
+        if(beta)AppendMenu(menu,0,TestHand,BetaText(language,"打开小手测试区","Open hand test area","ハンドテストを開く"));
+        AppendMenu(menu,0,Pause,beta&&paused ? BetaText(language,"启用桌面光标","Enable desktop cursor","デスクトップカーソルを有効化") : labels.Pause);
+        AppendMenu(menu,forcePanels?8u:0u,PanelMode,
+            BetaText(language,"强制面板兼容模式","Force panel compatibility","パネル互換モードを強制"));
         AppendMenu(menu,0x800,0,null);
         AppendMenu(menu,0,Quit,labels.Quit);
         return menu;
     }
     void RightClick()
     {
-        nint menu=BuildMenu(TextCatalog.DesktopLanguage,settingsEnabled,paused());
+        nint menu=BuildMenu(TextCatalog.DesktopLanguage,settingsEnabled,paused(),beta,panelMode?.Invoke()??false);
         try
         {
             Point p=Cursor.Position;

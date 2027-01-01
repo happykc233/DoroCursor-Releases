@@ -28,6 +28,7 @@ internal sealed class ActionDemo
     public int Index {get;private set;}=-1;
     public double Duration {get;private set;}
     List<Frame> frames=[];
+    internal HandGallery? Hand {get;private set;}
 
     public ActionDemo(int index=3)=>Restart(index);
 
@@ -35,6 +36,15 @@ internal sealed class ActionDemo
     public void Restart(int index)
     {
         if(index==Index) return;
+        Hand=null;
+        if(index>=HandGallery.First)
+        {
+            Hand=new HandGallery(index-HandGallery.First);
+            Duration=Hand.Duration;
+            frames=[];
+            Index=index;
+            return;
+        }
         if(index>=PerGroup)
         {
             frames=SleepDemo.Record(index-PerGroup);
@@ -63,8 +73,19 @@ internal sealed class ActionDemo
         Index=index;
     }
 
+    // Preserve the exact recorded samples for deterministic exports and tests.
+    // Interactive playback reads the pose at the actual presentation time.
+    internal Frame Preview(double seconds)
+    {
+        if(Hand!=null)return Hand.Sample(seconds).Model;
+        double cursor=(Math.Max(0,seconds)%Duration)/Duration*frames.Count;
+        int i=Math.Min((int)cursor,frames.Count-1);
+        return i==frames.Count-1?frames[i]:PreviewMotion.Between(frames[i],frames[i+1],(float)(cursor-i));
+    }
+
     public Frame Sample(double seconds)
     {
+        if(Hand!=null)return Hand.Sample(seconds).Model;
         double t=Math.Max(0,seconds)%Duration;
         // Sample exact sleep boundaries even when t/Duration rounds down.
         int i=Index>=PerGroup?(int)(t*SleepDemo.Rate+1e-8):(int)(t/Duration*frames.Count);

@@ -55,7 +55,8 @@ internal sealed partial class SettingsWindow
     void LayoutGeneral()
     {
         int x=content.Left,w=content.Width;
-        int Row(float t)=>content.Top+(int)MathF.Round(content.Height*t/8.50f);
+        float extra=RatePicker==null?0:.9f;
+        int Row(float t)=>content.Top+(int)MathF.Round(content.Height*t/(8.5f+extra));
         void Place(int index,float t,float units,int width)=>
             fields[index].SetBounds(x,Row(t),width,Row(t+units)-Row(t));
         Place(0,0,1,w);
@@ -64,22 +65,39 @@ internal sealed partial class SettingsWindow
         Place(2,3.33f,1,w);
         Place(SettingsField.Dot,4.36f,.77f,w);
         Place(3,5.40f,1,w);
-        Place(SettingsField.Startup,6.48f,.80f,Math.Min(w-P(178),P(Language==UiLanguage.Chinese?205:282)));
-        int languageWidth=Math.Min(w-fields[SettingsField.Startup].Width-P(26),P(200));
-        LanguageSlot=new(content.Right-languageWidth,Row(6.48f),languageWidth,Row(7.28f)-Row(6.48f));
+        int languageWidth;
+        int bottom=Row(7.28f),top=Row(6.48f);
+        if(RatePicker!=null)
+        {
+            int gap=P(28),half=(w-gap)/2;
+            Place(SettingsField.Startup,6.48f,.80f,half);
+            fields[SettingsField.Autorun].SetBounds(x+half+gap,top,w-half-gap,bottom-top);
+            top=Row(6.48f+extra);
+            bottom=Row(7.28f+extra);
+            languageWidth=Math.Clamp(w/3,P(144),P(200));
+            int left=x+P(Language switch {UiLanguage.English=>110,UiLanguage.Japanese=>137,_=>62});
+            RatePicker.Arrange(new(left,top,content.Right-languageWidth-P(20)-left,bottom-top),UiScale);
+            UpdateRate();
+        }
+        else
+        {
+            Place(SettingsField.Startup,6.48f,.80f,Math.Min(w-P(178),P(Language==UiLanguage.Chinese?205:282)));
+            languageWidth=Math.Min(w-fields[SettingsField.Startup].Width-P(26),P(200));
+        }
+        LanguageSlot=new(content.Right-languageWidth,top,languageWidth,bottom-top);
         Picker.Arrange(LanguageSlot,UiScale);
         int resetWidth=Math.Clamp((int)(w*.38f),P(160),P(214));
-        int resetHeight=Math.Clamp(Row(8.36f)-Row(7.60f),P(42),P(54));
-        fields[SettingsField.Reset].SetBounds(content.Right-resetWidth,Row(8)-resetHeight/2,resetWidth,resetHeight);
+        int resetHeight=Math.Clamp(Row(8.36f+extra)-Row(7.60f+extra),P(42),P(54));
+        fields[SettingsField.Reset].SetBounds(content.Right-resetWidth,Row(8+extra)-resetHeight/2,resetWidth,resetHeight);
     }
 
     void LayoutActions()
     {
         int x=content.Left,y=content.Top,w=content.Width,h=content.Height;
         ActionColumns=w>=P(636)?4:3;
-        int groupWidth=Math.Min(P(202),w*2/5);
+        int groupWidth=Math.Min(P(220),w/groups.Length);
         int groupHeight=Math.Clamp(h/12,P(40),P(56));
-        for(int i=0;i<2;i++)
+        for(int i=0;i<groups.Length;i++)
             groups[i].SetBounds(x+groupWidth*i,y,groupWidth,groupHeight);
         int gap=Math.Clamp(w/56,P(7),P(13));
         int gridTop=y+groupHeight+gap+P(5);

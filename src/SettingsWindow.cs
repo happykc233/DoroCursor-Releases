@@ -3,6 +3,13 @@ using System.Numerics;
 
 namespace DoroCursor;
 
+// Desktop pause belongs to the running session, independently of autorun.
+internal interface IDesktopSwitch
+{
+    bool ReadProblem {get;}
+    void Toggle();
+}
+
 internal sealed partial class SettingsWindow : Form
 {
     internal const string Caption = "Doro 与欧润吉 · 鼠标设置";
@@ -31,7 +38,7 @@ internal sealed partial class SettingsWindow : Form
         try { badge=(Icon)Icon.FromHandle(raw).Clone(); }
         finally { DesktopCursor.DestroyIcon(raw); }
         Icon=badge;
-        fields=Enumerable.Range(0,SettingsField.Names.Length).Select(i=>new SettingsField(i,Commit)).ToArray();
+        fields=Enumerable.Range(0,SettingsField.Names.Length+(this.store is IDesktopSwitch?1:0)).Select(i=>new SettingsField(i,Commit)).ToArray();
         captionButtons=[
             new("最小化",0,()=>WindowState=FormWindowState.Minimized),
             new("最大化",1,ToggleMaximize),

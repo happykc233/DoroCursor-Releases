@@ -2,7 +2,7 @@
 # Only Restore uses NuGet.org. Tests never run the release program.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('Restore','Core','Test','Publish')][string]$Task,
+    [Parameter(Mandatory)][ValidateSet('Restore','Core','Hand','Test','Publish','Release')][string]$Task,
     [Parameter(Mandatory)][string]$Output,
     [string]$DotNet=(Get-Command dotnet.exe -CommandType Application | Select-Object -First 1).Source,
     [string]$Assets=(Join-Path $PSScriptRoot 'assets'),
@@ -61,8 +61,8 @@ try {
     $options+="-p:RestoreConfigFile=$config"
     if($Task -ne 'Core'){
         $assetsDir=(Resolve-Path -LiteralPath $Assets).Path
-        $files='doro.bin','orange.bin','Orange.ico','Gallery.png'
-        if($Task -eq 'Publish'){ $files+='ThirdPartyNotices.txt' }
+        $files='doro.bin','orange.bin','finger.bin','Orange.ico','Gallery.png'
+        if($Task -in 'Publish','Release'){ $files+='ThirdPartyNotices.txt' }
         $resources=foreach($name in $files){
             $file=Join-Path $assetsDir $name
             if(!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -eq 0){throw "Missing $name"}
@@ -71,14 +71,14 @@ try {
         $resources | Set-Content -LiteralPath "$logs/resources.txt" -Encoding ascii
         $options+="-p:AssetsPath=$assetsDir"
     }
-    if($Task -eq 'Publish'){
+    if($Task -in 'Publish','Release'){
         & $cli publish 'src/DoroCursor.csproj' @options -o "$root/release" | Tee-Object -FilePath "$logs/publish.txt"
         if($LASTEXITCODE -ne 0){throw 'Publish failed.'}
         $exe=Get-Item -LiteralPath "$root/release/DoroCursor.exe"
         if(@(Get-ChildItem -LiteralPath "$root/release" -Force).Count -ne 1){throw 'Unexpected release files.'}
         $info=$exe.VersionInfo
         $manifest=[xml](Get-Content -Raw -Encoding UTF8 -LiteralPath 'src/DoroCursor.csproj')
-        $versions=$manifest.SelectSingleNode('/Project/PropertyGroup[Version and FileVersion]')
+        $versions=$manifest.SelectSingleNode('/Project/PropertyGroup[@Label="DesktopRelease"]')
         if($null -eq $versions -or $info.FileVersion -ne $versions.FileVersion -or
             $info.ProductVersion -ne $versions.Version){throw 'Version mismatch.'}
         $identity=@(
@@ -91,14 +91,21 @@ try {
         $identity | Set-Content -LiteralPath "$logs/build.txt" -Encoding ascii
         $identity
     } else {
-        if($Task -eq 'Test'){$options+='-p:WithAssets=true'}
+        if($Task -in 'Test','Hand'){$options+='-p:WithAssets=true'}
         & $cli build 'tests/DoroCursor.Tests.csproj' @options -o "$root/runner" | Tee-Object -FilePath "$logs/build.txt"
         if($LASTEXITCODE -ne 0){throw 'Test build failed.'}
-        if($Task -eq 'Test'){
-            foreach($mode in 'chrome','instance'){
+        if($Task -in 'Test','Hand'){
+            $modes=if($Task -eq 'Hand'){'hand'}else{'chrome','instance','hand','formal'}
+            foreach($mode in $modes){
                 & $cli "$root/runner/DoroCursor.Tests.dll" "--$mode" | Tee-Object -FilePath "$logs/$mode.txt"
                 if($LASTEXITCODE -ne 0){throw "$mode checks failed."}
             }
+        }
+        if($Task -eq 'Hand'){
+            $replay=Get-Item -Path "$root/runner/checks/*/hand/replay.html" -ErrorAction Stop
+            if(!$replay){throw 'Missing replay'}
+            Write-Output $replay.FullName
+            return
         }
         & $cli "$root/runner/DoroCursor.Tests.dll" | Tee-Object -FilePath "$logs/tests.txt"
         if($LASTEXITCODE -ne 0){throw 'Checks failed.'}

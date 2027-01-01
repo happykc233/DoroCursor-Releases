@@ -9,9 +9,10 @@ internal sealed partial class SettingsWindow
     double actionOffset;
     partial void OnPageChanged();
     partial void LanguageKey(Keys key,ref bool handled);
-    readonly System.Windows.Forms.Timer actionTimer=new(){ Interval=25 };
+    readonly FramePulse actionTimer=new();
     readonly SettingsCommand[] tabs=new SettingsCommand[2];
-    readonly SettingsCommand[] groups=new SettingsCommand[2];
+    readonly SettingsCommand[] groups=new SettingsCommand[3];
+    readonly PetCanvas handCanvas=new();
     readonly SettingsCommand[] cards=new SettingsCommand[ActionDemo.PerGroup];
     SettingsCommand play=null!, replay=null!;
     ActionDemo? demo;
@@ -26,7 +27,15 @@ internal sealed partial class SettingsWindow
     internal int SelectedAction=>demo?.Index??3;
     int GroupStart=>SelectedAction/cards.Length*cards.Length;
     internal IEnumerable<Control> PageControls=>tabs.Cast<Control>().Concat<Control>(ActionsVisible?
-        groups.Concat(cards).Append(play).Append(replay):fields.Cast<Control>().Append(ScaleButton).Append(Picker));
+        groups.Concat(cards).Append(play).Append(replay):GeneralControls);
+    IEnumerable<Control> GeneralControls
+    {
+        get
+        {
+            var controls=fields.Cast<Control>().Append(ScaleButton).Append(Picker);
+            return RatePicker==null?controls:controls.Append(RatePicker);
+        }
+    }
 
     void SetupActions()
     {
@@ -35,6 +44,7 @@ internal sealed partial class SettingsWindow
         Controls.AddRange(tabs);
         groups[0]=new("日常互动",2,()=>SelectAction(3)){Visible=false};
         groups[1]=new("待机与睡眠",3,()=>SelectAction(cards.Length)){Visible=false};
+        groups[2]=new("小手光标",4,()=>SelectAction(HandGallery.First)){Visible=false};
         Controls.AddRange(groups);
         for(int i=0;i<cards.Length;i++)
         {
@@ -46,8 +56,14 @@ internal sealed partial class SettingsWindow
         Controls.AddRange(cards);
         Controls.Add(play);
         Controls.Add(replay);
-        actionTimer.Tick+=(_,_)=>Invalidate(LeftPane);
-        motionTimer.Tick+=(_,_)=>StepActionCamera();
+        actionTimer.Target=()=>FrameRates.Target(Preferences.FrameRate,Screen.FromHandle(Handle).DeviceName);
+        actionTimer.Tick+=()=>{
+            if(!Visible || WindowState==FormWindowState.Minimized || !Playing)return;
+            if(motionTimer.Enabled)StepActionCamera();
+            Invalidate(LeftPane);
+            Update();
+        };
+        motionTimer.Tick+=(_,_)=>{if(!actionTimer.Enabled)StepActionCamera();};
         VisibleChanged+=(_,_)=>UpdatePlayback();
         Resize+=(_,_)=>UpdatePlayback();
     }
@@ -88,8 +104,7 @@ internal sealed partial class SettingsWindow
     // SelectAction, restart the trace or move the camera.
     void RefreshActionCards()
     {
-        groups[0].Selected=GroupStart==0;
-        groups[1].Selected=GroupStart!=0;
+        for(int i=0;i<groups.Length;i++)groups[i].Selected=GroupStart==i*cards.Length;
         for(int i=0;i<cards.Length;i++)
         {
             var card=cards[i];
@@ -139,6 +154,7 @@ internal sealed partial class SettingsWindow
         else
         {
             actionTimer.Stop();
+            if(previewRenderer!=null)previewRenderer.ParallelBody=false;
             actionTime.Stop();
         }
         play.Playing=Playing;
@@ -165,11 +181,11 @@ internal sealed partial class SettingsWindow
             tabs[ActionsVisible?1:0].Focus();
             return true;
         }
-        if(ActionsVisible&&horizontal&&ActiveControl is SettingsCommand {TabIndex:2 or 3} groupTab)
+        if(ActionsVisible&&horizontal&&ActiveControl is SettingsCommand {TabIndex:2 or 3 or 4} groupTab)
         {
-            int group=3-groupTab.TabIndex;
+            int group=(groupTab.TabIndex-2+(keys==Keys.Left?-1:1)+groups.Length)%groups.Length;
             groups[group].Focus();
-            if(group*cards.Length!=GroupStart)SelectAction(group==0?3:cards.Length);
+            if(group*cards.Length!=GroupStart)SelectAction(group==0?3:group*cards.Length);
             return true;
         }
         int i=ActionsVisible&&ActiveControl is SettingsCommand card?Array.IndexOf(cards,card):-1;
@@ -192,8 +208,15 @@ internal sealed partial class SettingsWindow
     void PaintAction(Graphics g,double seconds)
     {
         var item=LocalAction(SelectedAction);
-        var frame=demo!.Sample(seconds);
-        PaintTrace(g,frame);
+        Studio.ParallelBody=TimerRunning&&actionTimer.Target()>60;
+        var frame=demo!.Preview(seconds);
+        if(demo.Hand is HandGallery clip)
+        {
+            var sample=PreviewMotion.Hand(clip,seconds);
+            var area=Rectangle.Inflate(SceneArea,-P(10),-P(10));
+            clip.Paint(g,Studio,handCanvas,area,sample,ActionCamera.Yaw,ActionCamera.Zoom,shadow:true);
+        }
+        else PaintTrace(g,frame);
 
         if(SelectedAction is 21 or 23)
             Label(g,LocalCue(SelectedAction,frame),14,SettingsArt.Muted,new(0,actionTitle.Top-P(24),LeftPane.Width,P(24)));
@@ -253,5 +276,6 @@ internal sealed partial class SettingsWindow
         actionTimer.Dispose();
         motionTimer.Dispose();
         previewRenderer?.Dispose();
+        handCanvas.Dispose();
     }
 }

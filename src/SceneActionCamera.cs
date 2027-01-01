@@ -17,7 +17,7 @@ internal readonly record struct ActionGuide(float Left,float Right,float Top,flo
         new(61,309,10,342,385), new(47,299,25,318,353), new(50,302,26,330,359)
     ];
     internal float Center=>(Left+Right)/2;
-    internal static ActionGuide For(int index)=>Guides[index];
+    internal static ActionGuide For(int index)=>index>=HandGallery.First?new(0,360,0,320,400):Guides[index];
     internal static ActionGuide Blend(ActionGuide a,ActionGuide b,float t)=>
         new(float.Lerp(a.Left,b.Left,t),float.Lerp(a.Right,b.Right,t),float.Lerp(a.Top,b.Top,t),
             float.Lerp(a.Floor,b.Floor,t),float.Lerp(a.Bottom,b.Bottom,t));

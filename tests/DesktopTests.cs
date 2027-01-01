@@ -28,7 +28,7 @@ internal static class DesktopTests
         hints.UseOverlay(move,true,.50);
         Check(!hints.UseOverlay(text,false,.51) && !hints.UseOverlay(move,false,.52),
             "I-beam must not use the drop overlay");
-        report.AppendLine("OLE late cursor up preserved for matching glyph, <=90 ms. I-beam wins.");
+        report.AppendLine("Historical 2.1.3 control only: OLE late cursor up preserved for matching glyph, <=90 ms. I-beam wins.");
         foreach(bool early in new[]{false,true})
         {
             var motion=new Interaction();

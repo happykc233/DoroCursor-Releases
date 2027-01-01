@@ -137,8 +137,13 @@ internal sealed partial class SettingsWindow
     void SetupScene()
     {
         Controls.Add(ScaleButton=new SceneScaleButton(this));
+        long refreshDue=0;
         sceneTimer.Tick+=(_,_)=>{
             if(!sceneTimer.Enabled)return;
+            if(RatePicker!=null && Environment.TickCount64>=refreshDue){
+                refreshDue=Environment.TickCount64+1000;
+                if(FrameRates.ForWindow(Handle)!=RatePicker.Hertz)UpdateRate();
+            }
             float dt=(float)previewClock.Elapsed.TotalSeconds;
             previewClock.Restart();
             bool fading=scene.Fraction!=(scene.Actual?1:0);

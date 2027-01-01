@@ -75,11 +75,12 @@ internal static class SettingsArt
 // supplies the actual bounds. Track endpoints are shared by drawing and input.
 internal sealed class SettingsField : Control
 {
-    public const int Dot=5, Startup=6, Reset=7, Span=358;
+    public const int Dot=5, Startup=6, Reset=7, Autorun=8, FrameRate=9, Span=358;
     const string Marker="显示点击小白点",MarkerHint="（拉长时在叶子端）";
     internal static readonly string[] Names=["Doro 大小","橘子大小","橘子不透明度","追赶速度","Doro 不透明度",Marker+MarkerHint,"开机自启动","恢复默认设置"];
     internal static readonly int[] Order=[0,4,1,2,Dot,3,Startup,Reset];
     readonly int index;
+    string LabelKey=>Names[index==Autorun?Startup:index];
     readonly Action<int,int> change;
     bool hover,pressed;
     internal int Index=>index;
@@ -94,14 +95,14 @@ internal sealed class SettingsField : Control
     internal void Apply(UiLanguage current)
     {
         language=current;
-        Text=AccessibleName=index==Dot?DotTitle+(language==UiLanguage.Chinese?"":" ")+DotHint:Local(Names[index]);
+        Text=AccessibleName=index==Dot?DotTitle+(language==UiLanguage.Chinese?"":" ")+DotHint:Local(LabelKey);
         AccessibleDescription=Display;
         Invalidate();
     }
     internal float LabelSize=>index switch
     {
         Dot when SplitDotLabel=>TypeFit.Fit(language,DotTitle,20,true,W-62,H*.54f).Size,
-        Dot or Startup=>TypeFit.Fit(language,index==Dot?DotTitle:Text,Math.Clamp(H*.41f,16,21),true,W-63,H-4).Size,
+        Dot or Startup or Autorun=>TypeFit.Fit(language,index==Dot?DotTitle:Text,Math.Clamp(H*.41f,16,21),true,W-63,H-4).Size,
         Reset=>TypeFit.Fit(language,Text,19,true,W-46,H-6).Size,
         _=>Math.Clamp(MathF.Round(H*.28f),16,21)
     };
@@ -127,14 +128,14 @@ internal sealed class SettingsField : Control
     {
         0 or 1=>string.Format(CultureInfo.InvariantCulture,Local("{0} 像素"),value), 2 or 4=>value+"%",
         3=>string.Format(CultureInfo.InvariantCulture,Local("{0} 倍"),(value/100f).ToString("0.0#",CultureInfo.InvariantCulture)),
-        Startup or Dot=>Local(value!=0?"已开启":"已关闭"), _=>""
+        Startup or Autorun or Dot=>Local(value!=0?"已开启":"已关闭"), _=>""
     };
     internal SettingsField(int index,Action<int,int> change)
     {
         this.index=index;
         this.change=change;
-        Text=AccessibleName=Names[index];
-        AccessibleRole=index is Startup or Dot?AccessibleRole.CheckButton:index==Reset?AccessibleRole.PushButton:AccessibleRole.Slider;
+        Text=AccessibleName=LabelKey;
+        AccessibleRole=index is Startup or Autorun or Dot?AccessibleRole.CheckButton:index==Reset?AccessibleRole.PushButton:AccessibleRole.Slider;
         AccessibleDescription=Display;
         Cursor=Cursors.Hand;
         BackColor=SettingsArt.Paper;
@@ -151,7 +152,7 @@ internal sealed class SettingsField : Control
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         g.ScaleTransform(UiScale,UiScale);
         if(index<Dot) DrawSlider(g);
-        else if(index is Startup or Dot) DrawSwitch(g);
+        else if(index is Startup or Autorun or Dot) DrawSwitch(g);
         else DrawReset(g);
         if(Focused && ShowFocusCues)SettingsArt.FocusRing(g,W,H,9);
     }

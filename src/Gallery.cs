@@ -12,7 +12,8 @@ internal sealed partial class SettingsWindow
         {
             if(gallery==null)
             {
-                gallery=new Gallery();
+                gallery=new Gallery(()=>Studio);
+                VisibleChanged+=(_,_)=>{if(!Visible)gallery.ReleaseImages();};
                 Disposed+=(_,_)=>gallery.Dispose();
             }
             return gallery;
@@ -28,16 +29,20 @@ internal sealed class Gallery : IDisposable
     internal static Rectangle Cell(int index)=>new(index%Columns*ActionDemo.Width,
         index/Columns*ActionDemo.Height,ActionDemo.Width,ActionDemo.Height);
     internal static Size Size=>new(Columns*ActionDemo.Width,Count/Columns*ActionDemo.Height);
-    internal readonly Bitmap Atlas;
-    readonly Rectangle[] crops=new Rectangle[Count];
-    internal Gallery()
+    Bitmap? atlas;
+    readonly Rectangle[] crops=new Rectangle[Count+ActionDemo.PerGroup];
+    readonly Bitmap?[] hand=new Bitmap?[ActionDemo.PerGroup];
+    readonly Func<Renderer> studio;
+    internal Gallery(Func<Renderer> renderer)=>studio=renderer;
+    Bitmap LoadAtlas()
     {
         using var stream=typeof(Gallery).Assembly.GetManifestResourceStream("Gallery.png")
             ??throw new InvalidDataException("Gallery.png");
         using var source=new Bitmap(stream);
         if(source.Size!=Size)throw new InvalidDataException("Gallery.png");
-        Atlas=source.Clone(new Rectangle(Point.Empty,Size),PixelFormat.Format32bppPArgb);
-        for(int i=0;i<Count;i++)crops[i]=Crop(Atlas,Cell(i));
+        var image=source.Clone(new Rectangle(Point.Empty,Size),PixelFormat.Format32bppPArgb);
+        for(int i=0;i<Count;i++)crops[i]=Crop(image,Cell(i));
+        return image;
     }
 
     internal static unsafe Rectangle Crop(Bitmap image,Rectangle source)
@@ -66,7 +71,25 @@ internal sealed class Gallery : IDisposable
 
     internal void Draw(Graphics g,int index,RectangleF bounds)
     {
-        if((uint)index>=Count||bounds.Width<=0||bounds.Height<=0)return;
+        if((uint)index>=crops.Length||bounds.Width<=0||bounds.Height<=0)return;
+        Bitmap image;
+        if(index<Count)image=atlas??=LoadAtlas();
+        else
+        {
+            int id=index-Count;
+            if(hand[id]==null)
+            {
+                var clip=new HandGallery(id);
+                var bitmap=hand[id]=new Bitmap(384,384,PixelFormat.Format32bppPArgb);
+                var poster=clip.Sample(clip.PosterSeconds);
+                using var canvas=new PetCanvas();
+                using(var graphics=Graphics.FromImage(bitmap))
+                    clip.Paint(graphics,studio(),canvas,new(0,0,384,384),poster,
+                        id==0 ? -(poster.Scene?.BodyYaw??0) : 0);
+                crops[index]=Crop(bitmap,new(Point.Empty,bitmap.Size));
+            }
+            image=hand[id]!;
+        }
         var crop=crops[index];
         float scale=Math.Min(bounds.Width/crop.Width,bounds.Height/crop.Height);
         float w=crop.Width*scale,h=crop.Height*scale;
@@ -74,8 +97,17 @@ internal sealed class Gallery : IDisposable
         var saved=g.Save();
         g.InterpolationMode=InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode=PixelOffsetMode.Half;
-        g.DrawImage(Atlas,target,crop,GraphicsUnit.Pixel);
+        g.DrawImage(image,target,crop,GraphicsUnit.Pixel);
         g.Restore(saved);
     }
-    public void Dispose()=>Atlas.Dispose();
+    // Keep selection and playback state, release full-size thumbnail images
+    // when the window goes back to the tray. Draw lazily on the next visit.
+    internal void ReleaseImages()
+    {
+        atlas?.Dispose();
+        atlas=null;
+        foreach(var b in hand)b?.Dispose();
+        Array.Clear(hand);
+    }
+    public void Dispose()=>ReleaseImages();
 }

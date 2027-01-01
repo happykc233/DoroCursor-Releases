@@ -4,15 +4,18 @@ namespace DoroCursor;
 // Manual pause is a user choice. Neither an unlock nor a power notification may undo it.
 internal sealed class DesktopState
 {
-    bool locked,suspended;
+    bool locked,suspended,exited;
     public bool Paused {get;private set;}
-    public bool Active=>!locked && !suspended && !Paused;
+    internal bool ForcePanels {get;private set;}
+    public bool Active=>!locked && !suspended && !Paused && !exited;
     public void Command(int id)
     {
         switch(id)
         {
             case DesktopTray.Pause: Paused=!Paused; break;
+            case DesktopTray.PanelMode: ForcePanels=!ForcePanels; break;
             case DesktopTray.Lock: locked=true; break;
+            case DesktopTray.Quit: exited=true; break;
             case DesktopTray.Unlock: locked=false; break;
             case DesktopTray.Sleep: suspended=true; break;
             case DesktopTray.Wake: suspended=false; break;
@@ -22,138 +25,174 @@ internal sealed class DesktopState
 
 internal static class Desktop
 {
-    internal static bool LayeredOrange(Frame f,bool drop) =>
-        drop || f.GripAge>=0 || f.Stretch!=1;
+    internal static bool LayeredOrange(Frame f) =>
+        f.GripAge>=0 || f.Stretch!=1;
 
     // Only the first process constructs a renderer, settings store and cursor guard.
     // A second process sends the settings command and exits without reading input.
-    internal static Mutex? TryStart(string name)
+    internal static Mutex? TryStart(string name,bool beta=false,Action? conflict=null,bool silent=false)
     {
         var mutex=new Mutex(false,name,out bool first);
         if(first)return mutex;
         mutex.Dispose();
-        DesktopTray.Reopen();
+        if(!silent && !DesktopTray.Reopen(beta))conflict?.Invoke();
         return null;
     }
 
-    internal static int Run(bool autorun)
+    internal static int Run(bool autorun,bool beta=false)
     {
-        using var instance=TryStart(@"Local\DoroCursor.Desktop.1");
+        using var instance=TryStart(@"Local\DoroCursor.Desktop.1",beta,()=>
+            MessageBox.Show("已有其他版本正在运行或启动中。请稍后重试，或先从托盘退出该版本。",beta?"Doro 小手测试版":"Doro 与欧润吉"),silent:autorun);
         if(instance==null)return 0;
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using var renderer = new Renderer();
+        renderer.PrepareHand();
         using var cursor = new DesktopCursor();
         using var layer = new DesktopLayer();
         using var dragOrange = new DesktopLayer("DoroCursor.DropIndicator");
-        var drag = new DesktopDragCursor();
-        void HideBoth() { layer.Hide(); dragOrange.Hide(); }
-        using var timer = new System.Windows.Forms.Timer { Interval=12 };
+        using var overlays=new OverlayWatch(layer,dragOrange);
+        var session=new DesktopSession(new(renderer,cursor.Lease,layer,dragOrange,overlays));
+        using var timer=new FramePulse();
+        string monitor="";
+        var budget=new DrawBudget();
         var clock=Stopwatch.StartNew();
-        bool quitting=false;
-        var state=new DesktopState();
-        using var settings=new SettingsWindow(renderer,()=>state.Paused);
-        var interaction=new Interaction();
-        var windowGate=new WindowPointerGate();
-        bool lastLeft=false;
         double nextWatch=0;
-        PointerFeed? source=null;
-        using var mouse=new PointerFeed(left=>
+        PointerFeed? mouse=null;
+        using var app=new DesktopLoop(renderer,session,beta,Sampling,()=>mouse?.Down??false,Application.ExitThread,
+            storeFactory:beta?BetaSettings.ForDesktop:null);
+        timer.Target=()=>FrameRates.Target(app.Settings.Preferences.FrameRate,monitor);
+
+        void Update(DesktopLoop desktop,PointerFeed.Notice edge=default,bool moveOnly=false)
         {
-            if(source!=null && lastLeft!=left && state.Active && !quitting) Update(left);
-        });
-        source=mouse;
-        void Update(bool? edge=null)
+            session.Update(()=>
+            {
+                double now=clock.Elapsed.TotalSeconds;
+                if(now>=nextWatch) { cursor.EnsureProtection(); nextWatch=now+.35; }
+                var current=DesktopCursor.Read();
+                bool left=edge.Primary??mouse!.Down;
+                if(moveOnly && session.MoveOnly(current,desktop.Settings.OwnsPointer(current.Position,left)))return;
+                var screen=Screen.FromPoint(current.Position);
+                monitor=screen.DeviceName;
+                double hz=timer.Target();
+                renderer.ParallelBody=budget.UseWorkers(hz,desktop.Settings.Preferences,desktop.Settings.TimerRunning,now);
+                desktop.Sample(current,screen.Bounds,now,left,
+                    edge.Secondary??mouse!.Right,mouse!.OtherButton,edge.Wheel,edge.Horizontal);
+                budget.Observe(hz,now,clock.Elapsed.TotalSeconds,renderer.ParallelBody);
+            });
+        }
+        void Sampling(DesktopLoop desktop,bool on)
         {
-            if(!state.Active || quitting) return;
-            double now=clock.Elapsed.TotalSeconds;
-            if(now>=nextWatch) { cursor.EnsureProtection(); nextWatch=now+.35; }
-            var current=DesktopCursor.Read();
-            bool left=edge ?? source!.Down;
-            lastLeft=left;
-            bool dropIndicator=drag.UseOverlay(current,left,now);
-            bool visible=(current.Flags & 1)!=0 && (current.Handle==DesktopCursor.Arrow || dropIndicator);
-            var p=current.Position;
-            var input=new PointerSample(new(p.X,p.Y),Screen.FromPoint(p).Bounds,now,
-                left,source!.Right,visible,source.OtherButton);
-            var prefs=settings.Preferences;
-            bool wasYielding=windowGate.Yielding;
-            input=windowGate.Filter(input,settings.OwnsPointer(p,left),interaction,prefs.Height,prefs.Width);
-            visible=input.Visible;
-            if(!wasYielding && windowGate.Yielding)cursor.Restore();
-            var frame=prefs.Apply(interaction.Step(input,prefs.Height,prefs.Width,prefs.Speed/100f,prefs.Opacity/100f));
-            bool overlay=visible && LayeredOrange(frame,dropIndicator);
-            if(!visible) HideBoth();
+            if(on)
+            {
+                mouse??=new PointerFeed(edge=>{if(mouse!=null)Update(desktop,edge);},
+                    ()=>{if(mouse!=null)Update(desktop,moveOnly:true);});
+                nextWatch=0;
+                Update(desktop);
+                timer.Start();
+            }
             else
             {
-                layer.Draw(renderer,Presentation.ForDisplay(frame));
-                if(overlay)
-                {
-                    // Long fruit may exceed the OS cursor size. Keep a single full image in
-                    // the click-through layer. Never replace an application's OLE drag glyph.
-                    dragOrange.Draw(renderer,frame,true);
-                    if(!dropIndicator) cursor.UseLayer();
-                }
-                else
-                {
-                    cursor.Show(renderer,frame);
-                    dragOrange.Hide();
-                }
-            }
-        }
-        void Command(int id)
-        {
-            switch (id)
-            {
-                case DesktopTray.Settings: settings.Open(); break;
-                case DesktopTray.Pause:
-                case DesktopTray.Lock:
-                case DesktopTray.Unlock:
-                case DesktopTray.Sleep:
-                case DesktopTray.Wake:
-                    bool wasActive=state.Active;
-                    state.Command(id);
-                    if(id==DesktopTray.Pause) settings.Invalidate();
-                    if(wasActive==state.Active || quitting) break;
-                    interaction.Cancel(mouse.Down);
-                    if(!state.Active)
-                    {
-                        timer.Stop();
-                        drag.Reset();
-                        HideBoth();
-                        cursor.Restore();
-                    }
-                    else { Update(); timer.Start(); }
-                    break;
-                case DesktopTray.Quit:
-                    quitting=true;
-                    timer.Stop();
-                    interaction.Cancel();
-                    HideBoth();
-                    cursor.Restore();
-                    Application.ExitThread();
-                    break;
+                timer.Stop();
+                mouse?.Dispose();
+                mouse=null;
             }
         }
         using var tray=new DesktopTray(renderer.Orange(new Frame(default,default,default,Opacity:1)),
-            Command,()=>state.Paused,settingsEnabled:true);
-        timer.Tick+=(_,_)=>Update();
-        try
-        {
-            Update();
-            if(state.Active) timer.Start();
-            if(!autorun) settings.Open();
-            Application.Run();
-        }
-        finally
-        {
-            timer.Stop();
-            HideBoth();
-            cursor.Restore();
-        }
+            app.Command,()=>session.State.Paused,settingsEnabled:true,beta:beta,panelMode:()=>session.State.ForcePanels);
+        app.StatusChanged=tray.RefreshStatus;
+        timer.Tick+=()=>Update(app);
+        app.Start(autorun);
+        Application.Run();
         return 0;
     }
+}
 
+// The private test and the desktop share commands, settings, hit testing and
+// display logic. Only the Windows input, tray host and cursor slots differ.
+internal sealed class DesktopLoop : IDisposable
+{
+    readonly DesktopSession session;
+    readonly Action<DesktopLoop,bool> sampling;
+    readonly Func<bool> held;
+    readonly Action quit;
+    internal readonly SettingsWindow Settings;
+    internal readonly BetaTarget? Target;
+    internal Action? StatusChanged;
+    bool offeredTarget;
+
+    internal DesktopLoop(Renderer renderer,DesktopSession session,bool beta,Action<DesktopLoop,bool> sampling,
+        Func<bool> held,Action quit,Rectangle? work=null,Func<Action<int>,ISettingsStore>? storeFactory=null)
+    {
+        this.session=session;
+        this.sampling=sampling;
+        this.held=held;
+        this.quit=quit;
+        if(beta)session.Command(DesktopTray.Pause,false);
+        ISettingsStore store=storeFactory?.Invoke(Command)??(beta
+            ? new BetaSettings(Command) : new DesktopSettings(Command,new WindowsSettings()));
+        Settings=new SettingsWindow(renderer,()=>session.State.Paused,store,work);
+        if(beta)
+        {
+            Target=new BetaTarget();
+            Target.SetPaused(true);
+            Target.ToggleRequested+=()=>Command(DesktopTray.Pause);
+        }
+    }
+
+    internal void Start(bool autorun)
+    {
+        if(autorun && Target!=null && session.State.Paused){
+            // The verified, explicitly enabled login entry starts in the tray.
+            // No test window or settings page on login or a subsequent resume.
+            offeredTarget=true;
+            session.Command(DesktopTray.Pause,held());
+            Target.SetPaused(false);
+            Settings.RefreshBeta();
+            StatusChanged?.Invoke();
+        }
+        if(session.State.Active)sampling(this,true);
+        if(!autorun)Settings.Open();
+    }
+
+    internal void Sample(DesktopCursor.Current current,Rectangle screen,double now,bool left,bool right,
+        bool other,int wheel=0,int horizontal=0)
+    {
+        if(!session.State.Active)return;
+        session.Sample(current,screen,now,left,right,other,Settings.OwnsPointer(current.Position,left),
+            Settings.Preferences,wheel,horizontal);
+    }
+
+    internal void Command(int id)
+    {
+        if(id==DesktopTray.Settings){Settings.Open();return;}
+        if(id==DesktopTray.TestHand){Target?.Open();return;}
+        var state=session.State;
+        bool wasActive=state.Active;
+        session.Command(id,held());
+        if(state.Active!=wasActive)sampling(this,state.Active);
+        if(id==DesktopTray.Pause)
+        {
+            Settings.RefreshDesktop();
+            StatusChanged?.Invoke();
+            if(Target!=null)
+            {
+                Target.SetPaused(state.Paused);
+                if(state.Active&&!offeredTarget)
+                {
+                    offeredTarget=true;
+                    Target.Open();
+                }
+            }
+        }
+        if(id==DesktopTray.Quit)quit();
+    }
+
+    public void Dispose()
+    {
+        try { sampling(this,false); session.Stop(); }
+        finally { Target?.Dispose(); Settings.Dispose(); }
+    }
 }
 
 // Align tiny breathing changes to subpixel steps, preserving the exact pose for all hit tests.

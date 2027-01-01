@@ -33,7 +33,13 @@ internal sealed partial class Raster : IDisposable
     public int Samples => aa;
     internal bool Studio { get; set; }
     internal bool UseStageLighting=true;
-    internal Matrix4x4 View=Matrix4x4.Identity;
+    Matrix4x4 view=Matrix4x4.Identity;
+    bool rotate;
+    internal Matrix4x4 View
+    {
+        get=>view;
+        set { view=value; rotate=value!=Matrix4x4.Identity; }
+    }
 
     public Raster(Mesh model)
     {
@@ -60,7 +66,7 @@ internal sealed partial class Raster : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ScreenVertex Project(Vector3 point, Vector3 normal, Vector2 tex, Vector2 scale, Vector2 origin)
     {
-        if(Studio)
+        if(Studio && rotate)
         {
             point=Vector3.Transform(point,View);
             normal=Vector3.TransformNormal(normal,View);
@@ -90,33 +96,70 @@ internal sealed partial class Raster : IDisposable
     internal void PrepareFace(Frame f,ref float puff,ref float close)=>BeginExpression(f,ref puff,ref close);
     partial void BeginExpression(Frame f,ref float puff,ref float close);
     partial void ShadeSkin(int index,float u,float v,ref int rgb,ref float light);
+    // Doro models have many independent vertices. Split the screen into
+    // disjoint horizontal bands and retain the original depth order within each.
+    // For large surfaces put smaller bands in the densely covered middle.
+    internal bool ParallelBody;
+    bool UseBands => ParallelBody && Screen.Length>=20000 && Environment.ProcessorCount>=6;
+    // Keep projection state on the stack for a normal desktop frame. Only
+    // capture a copy for worker threads when high-rate playback opts into parallelism.
+    internal void ProjectRanges<T>(T state,Action<T,int,int> work)
+    {
+        if(!UseBands) work(state,0,Screen.Length);
+        else ProjectParallel(state,work,Screen.Length);
+    }
+
+    static void ProjectParallel<T>(T state,Action<T,int,int> work,int n) =>
+        Parallel.For(0,4,k=>work(state,k*n/4,(k+1)*n/4));
+
     public void Draw()
     {
+        if(UseBands) { DrawBands(); return; }
         int[] list = model.Indices;
         for (int i = 0; i < list.Length; i += 3)
             Triangle(in Screen[list[i]], in Screen[list[i+1]], in Screen[list[i+2]],index:i);
     }
 
-    public void Triangle(in ScreenVertex a, in ScreenVertex b, in ScreenVertex c, int solid = 0,int index=-1)
+    void DrawBands()
+    {
+        int[] list=model.Indices;
+        Parallel.For(0,4,k =>
+        {
+            int first=k==0?0:stride*(k+2)/8;
+            int last=k==3?stride-1:stride*(k+3)/8-1;
+            for (int i=0;i<list.Length;i+=3)
+            {
+                ref var a=ref Screen[list[i]];
+                ref var b=ref Screen[list[i+1]];
+                ref var c=ref Screen[list[i+2]];
+                if(float.MaxNative(a.Point.Y,float.MaxNative(b.Point.Y,c.Point.Y))<first ||
+                    float.MinNative(a.Point.Y,float.MinNative(b.Point.Y,c.Point.Y))>last) continue;
+                Triangle(in a,in b,in c,index:i,first:first,last:last);
+            }
+        });
+    }
+
+    public void Triangle(in ScreenVertex a, in ScreenVertex b, in ScreenVertex c, int solid = 0,int index=-1, int first=0, int last=int.MaxValue)
     {
         float ax = a.Point.X, ay = a.Point.Y;
         Vector3 ab = b.Point - a.Point, ac = c.Point - a.Point;
         // glTF vertices wind anticlockwise. The screen Y axis goes down.
         float area = ab.Y * ac.X - ab.X * ac.Y;
         if (area <= .000001f) return;
-        int x0 = Math.Max(0, (int)MathF.Ceiling(MathF.Min(ax,MathF.Min(b.Point.X,c.Point.X))));
-        int x1 = Math.Min(stride - 1, (int)MathF.Floor(MathF.Max(ax,MathF.Max(b.Point.X,c.Point.X))));
-        int y0 = Math.Max(0, (int)MathF.Ceiling(MathF.Min(ay,MathF.Min(b.Point.Y,c.Point.Y))));
-        int y1 = Math.Min(stride - 1, (int)MathF.Floor(MathF.Max(ay,MathF.Max(b.Point.Y,c.Point.Y))));
+        int x0 = Math.Max(0, (int)MathF.Ceiling(float.MinNative(ax,float.MinNative(b.Point.X,c.Point.X))));
+        int x1 = Math.Min(stride - 1, (int)MathF.Floor(float.MaxNative(ax,float.MaxNative(b.Point.X,c.Point.X))));
+        int y0 = Math.Max(first, (int)MathF.Ceiling(float.MinNative(ay,float.MinNative(b.Point.Y,c.Point.Y))));
+        int y1 = Math.Min(Math.Min(last,stride - 1), (int)MathF.Floor(float.MaxNative(ay,float.MaxNative(b.Point.Y,c.Point.Y))));
         if (x0 > x1 || y0 > y1) return;
         float inv = 1 / area;
         for (int y = y0; y <= y1; ++y)
         {
             int i = y * stride + x0;
+            float lo=(y-ay)*ac.X, hi=(y-ay)*ab.X;
             for (int x = x0; x <= x1; ++x, ++i)
             {
-                float u = (y - ay) * ac.X - (x - ax) * ac.Y;
-                float v = (x - ax) * ab.Y - (y - ay) * ab.X;
+                float u = lo - (x - ax) * ac.Y;
+                float v = (x - ax) * ab.Y - hi;
                 if (u < 0 || v < 0 || u + v > area + .000005f) continue;
                 u *= inv; v *= inv;
                 float z = a.Point.Z + u * ab.Z + v * ac.Z;
@@ -137,13 +180,19 @@ internal sealed partial class Raster : IDisposable
     }
 
     /// <summary>Resolve colour, coverage and opacity once, including for hidden triangles.</summary>
-    public unsafe Bitmap Finish(float opacity)
+    public unsafe Bitmap Finish(float opacity,int tipY=-1)
     {
         int size = Side;
         int n = aa * aa;
         int bias = n * 128;
-        int alpha = (int)Math.Clamp(MathF.Round(256 * opacity), 0, 256);
+        int baseAlpha = (int)Math.Clamp(MathF.Round(256 * opacity), 0, 256);
         var bits = Image.LockBits(new(0,0,size,size), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+        if (aa == 2 || (baseAlpha == 256 && aa == 1))
+        {
+            ResolveSamples(bits, size, baseAlpha, tipY);
+            Image.UnlockBits(bits);
+            return Image;
+        }
         for (int y = 0; y < size; ++y)
         {
             uint* line = (uint*)(bits.Scan0 + bits.Stride * y);
@@ -163,6 +212,14 @@ internal sealed partial class Raster : IDisposable
                     }
                 }
                 if (count == 0) { line[x] = 0; continue; }
+                // Preserve the GLB's filtered edge at the exact hotspot. Only
+                // the six-pixel neighbourhood fades differently from the slider.
+                int alpha=baseAlpha;
+                if(tipY>=0 && alpha<256 && Math.Abs(y-tipY)<6)
+                {
+                    int dx=x-size/2,dy=y-tipY,d2=dx*dx+dy*dy;
+                    if(d2<36)alpha+=(int)MathF.Round((256-alpha)*Math.Min(32,36-d2)/32f);
+                }
                 int denom = n * 256;
                 line[x] = (uint)(
                     (count * 255 * alpha + bias) / denom << 24 |
@@ -173,6 +230,45 @@ internal sealed partial class Raster : IDisposable
         }
         Image.UnlockBits(bits);
         return Image;
+    }
+
+    // Each sample is either clear or opaque, including the mouth and occlusion mask.
+    // Resolve R/B and A/G as pairs of 16-bit sums with exactly the same rounding.
+    private unsafe void ResolveSamples(BitmapData bits, int size, int baseAlpha, int tipY)
+    {
+        const uint mask = 0x00ff00ff, half = 0x00020002;
+        for (int y = 0; y < size; ++y)
+        {
+            uint* line = (uint*)(bits.Scan0 + bits.Stride * y);
+            if (aa == 1)
+            {
+                pixels.AsSpan(y * stride, size).CopyTo(new Span<int>(line, size));
+                continue;
+            }
+            int row = 2 * y * stride;
+            for (int x = 0; x < size; ++x)
+            {
+                int i = row + x * 2;
+                uint a = (uint)pixels[i], b = (uint)pixels[i+1];
+                uint c = (uint)pixels[i+stride], d = (uint)pixels[i+stride+1];
+                if ((a|b|c|d) == 0) { line[x] = 0; continue; }
+                uint rb = (a&mask) + (b&mask) + (c&mask) + (d&mask);
+                uint ag = ((a>>8)&mask) + ((b>>8)&mask) + ((c>>8)&mask) + ((d>>8)&mask);
+                if(baseAlpha==256)
+                {
+                    line[x] = (((rb + half) >> 2) & mask) | ((((ag + half) >> 2) & mask) << 8);
+                    continue;
+                }
+                int alpha=baseAlpha;
+                if(tipY>=0 && Math.Abs(y-tipY)<6)
+                {
+                    int dx=x-size/2,dy=y-tipY,d2=dx*dx+dy*dy;
+                    if(d2<36)alpha+=(int)MathF.Round((256-alpha)*Math.Min(32,36-d2)/32f);
+                }
+                uint Scale(uint channel) => (channel*(uint)alpha+512)>>10;
+                line[x]=(Scale(ag>>16)<<24)|(Scale(rb>>16)<<16)|(Scale(ag&65535)<<8)|Scale(rb&65535);
+            }
+        }
     }
 
     public void Dispose() => output?.Dispose();

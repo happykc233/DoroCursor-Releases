@@ -1,9 +1,10 @@
 namespace DoroCursor;
 
-// Index is the action ID (0–11 daily, 12–23 idle/sleep), never a translated label.
+// Index is the action ID (0–11 daily, 12–23 idle/sleep, 24–35 hand).
 internal static class ActionCatalog
 {
-    internal static (string Name,string How,string Detail) Get(UiLanguage language,int index)=>language switch
+    internal static (string Name,string How,string Detail) Get(UiLanguage language,int index)=>
+        index>=HandGallery.First ? HandGalleryCopy.Get(language,index-HandGallery.First) : language switch
     {
         UiLanguage.English=>English[index],
         UiLanguage.Japanese=>Japanese[index],

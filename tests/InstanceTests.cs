@@ -106,6 +106,10 @@ internal static partial class InstanceTests
             w.SeekPaused(37);
             using var receiver=new Receiver(w);
             nint handle=w.Handle;
+            using(var login=Desktop.TryStart(mutex,true,()=>throw new InvalidOperationException("Login conflict dialog"),silent:true)){
+                Pump();
+                Check(login==null && receiver.Requests==0,"Duplicate login should stay silent");
+            }
             receiver.Request(mutex);
             Check(w.Visible&&w.Handle==handle&&w.SelectedAction==23&&!w.Playing&&w.PlaybackSeconds==37,"Active launch reset settings");
             w.Hide();
@@ -121,8 +125,17 @@ internal static partial class InstanceTests
             "Private desktop. Early launch during 100 ms startup, active and hidden settings, same paused clip at 37 s, new owner after shutdown passed.");
     });
 
-    static int OnPrivateDesktop(Action<nint,string> test)
+    // When a candidate runs every suite in one process, keep WinForms and
+    // its hidden framework windows on the same verified worker desktop.
+    [ThreadStatic] static string? isolatedName;
+    [ThreadStatic] static nint isolatedHandle;
+    internal static int OnPrivateDesktop(Action<nint,string> test)
     {
+        if(isolatedName!=null){
+            Check(GetThreadDesktop(GetCurrentThreadId())==isolatedHandle,"Desktop changed during checks");
+            test(isolatedHandle,isolatedName);
+            return 0;
+        }
         string name="DoroWindowQA_"+Guid.NewGuid().ToString("N");
         // Object access and creation only. Do not request DESKTOP_SWITCHDESKTOP.
         var desktop=CreateDesktop(name,0,0,0,0xc7,0);
@@ -136,7 +149,10 @@ internal static partial class InstanceTests
                 {
                     Attach(desktop,name);
                     Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException,true);
-                    test(desktop,name);
+                    isolatedName=name;
+                    isolatedHandle=desktop;
+                    try { test(desktop,name); }
+                    finally { isolatedName=null;isolatedHandle=0; }
                 }
                 catch(Exception e) {error=e;}
             });

@@ -16,6 +16,9 @@
     <DefineConstants Condition="'$(WithAssets)' == 'true'">$(DefineConstants);WITH_ASSETS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="film015.csv.gz" LogicalName="film015.csv.gz" Condition="'$(WithAssets)' == 'true'" />
+    <EmbeddedResource Include="story.csv" LogicalName="story.csv" Condition="'$(WithAssets)' == 'true'" />
+    <EmbeddedResource Include="HandRoute.csv" LogicalName="HandRoute.csv" Condition="'$(WithAssets)' == 'true'" />
     <Compile Include="../src/*.cs" Exclude="../src/Program.cs" />
     <Compile Include="Program.cs;CoreTests.cs;WindowQA.cs;WindowQAInput.cs" />
     <Compile Include="*.cs" Exclude="Program.cs;CoreTests.cs;WindowQA.cs;WindowQAInput.cs"

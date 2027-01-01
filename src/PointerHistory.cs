@@ -9,6 +9,7 @@ internal sealed class PointerHistory
     int next,count;
     bool held,invalidTap;
     double downTime;
+    public bool Held=>held;
     public bool ReleasedTap {get;private set;}
     public bool NewPress {get; private set;}
     public bool Dragged {get; private set;}
@@ -20,7 +21,7 @@ internal sealed class PointerHistory
         held=NewPress=Dragged=invalidTap=ReleasedTap=false;
     }
 
-    public void Record(PointerSample s)
+    public void Record(PointerSample s,bool allowTap=true)
     {
         samples[next]=s;
         next=(next+1)%samples.Length;
@@ -35,7 +36,7 @@ internal sealed class PointerHistory
         var offset=Vector2.Abs(s.Position-Origin);
         var size=Interaction.DragThreshold;
         bool moved=Dragged || offset.X>=size.Width || offset.Y>=size.Height;
-        invalidTap|=!s.Visible || s.Right || s.OtherButton || moved;
+        invalidTap|=!allowTap || !s.Visible || s.Right || s.OtherButton || moved;
         ReleasedTap=!s.Left && held && !invalidTap && s.Time-downTime<=.350000001;
         Dragged=s.Left && moved;
         held=s.Left;

@@ -22,6 +22,12 @@ internal sealed partial class Renderer : IDisposable
     }
     internal bool UseStageLighting { init=>bodyRaster.UseStageLighting=fruitRaster.UseStageLighting=value; }
     internal bool Portrait {get;init;}
+    // Only high-rate interactive playback opts in. The default path is single-threaded.
+    internal bool ParallelBody
+    {
+        get=>bodyRaster.ParallelBody;
+        set=>bodyRaster.ParallelBody=value && Environment.ProcessorCount>=6;
+    }
     // Rotate after skinning. The camera cannot change a motion's handedness,
     // expression or chosen paw. The desktop renderer keeps the identity view.
     bool alignedFruit;
@@ -42,27 +48,45 @@ internal sealed partial class Renderer : IDisposable
         lastOrange=default;
     }
 
+    // Desktop, action preview and studio each have mutable screen/depth
+    // buffers. Model coordinates, JPEG texels and rest weights never change.
+    static class Shared
+    {
+        internal static readonly Mesh Pet=new("doro"),Fruit=new("orange");
+        internal static readonly Joint[] Weights=new Joint[Pet.Vertices.Length];
+        internal static readonly GripWeights[] Grip=new GripWeights[Weights.Length];
+        internal static readonly float Height;
+        internal static readonly Vector2 Center;
+
+        static Shared()
+        {
+            var neutral=new Skeleton(default);
+            float min=float.MaxValue,max=float.MinValue;
+            for(int i=0;i<Weights.Length;i++){
+                ref readonly Vertex v=ref Pet.Vertices[i];
+                Weights[i]=new Joint(v.Point);
+                Grip[i]=new GripWeights(v.Point,Weights[i]);
+                neutral.Skin(v,Weights[i],out var p,out _);
+                float y=Camera.Project(p).Y;
+                min=MathF.Min(y,min);
+                max=MathF.Max(y,max);
+            }
+            Height=max-min;
+            Center=new Vector2(0,(max+min)*.5f);
+        }
+    }
+
     public Renderer()
     {
-        pet = new Mesh("doro");
-        fruit = new Mesh("orange");
-        bodyRaster = new Raster(pet);
-        fruitRaster = new Raster(fruit);
-        weights = new Joint[pet.Vertices.Length];
-        var neutral = new Skeleton(default);
-        float min = float.MaxValue, max = float.MinValue;
-        for (int i=0; i<weights.Length; ++i)
-        {
-            ref Vertex v = ref pet.Vertices[i];
-            weights[i] = new Joint(v.Point);
-            neutral.Skin(v,weights[i],out var p,out _);
-            float y = Camera.Project(p).Y;
-            min = MathF.Min(y,min);
-            max = MathF.Max(y,max);
-        }
-        frontHeight = max - min;
-        center = new Vector2(0,(max + min) * .5f);
-        fruitWidth = fruit.Max.X - fruit.Min.X;
+        pet=Shared.Pet;
+        fruit=Shared.Fruit;
+        weights=Shared.Weights;
+        gripWeights=Shared.Grip;
+        bodyRaster=new Raster(pet);
+        fruitRaster=new Raster(fruit);
+        frontHeight=Shared.Height;
+        center=Shared.Center;
+        fruitWidth=fruit.Max.X-fruit.Min.X;
     }
 
     // Returned images belong to the renderer. Draw before the next pose is submitted.
@@ -90,22 +114,31 @@ internal sealed partial class Renderer : IDisposable
         bodyRaster.Begin((int)MathF.Ceiling((pose.Sleep.Act==SleepAct.Startle?1.52f:1.1f)*size), samples);
         Vector2 scale = new(samples * size / frontHeight);
         var rig = new Skeleton(frame.Pose);
-        for (int i=0; i<weights.Length; ++i)
+        bodyRaster.ProjectRanges((self:this,rig,puff,close,scale),static (batch,start,stop)=>
         {
-            ref Vertex v = ref pet.Vertices[i];
-            rig.Skin(v,weights[i],out var point,out var normal,puff,close);
-            bodyRaster.Screen[i] = bodyRaster.Project(point, normal, v.UV, scale, center);
-            // The source iris has an embossed rim. The eyelid skinning
-            // softens the geometry when shut, so its old specular ring
-            // should disappear along with it in the large portrait.
-            if(Portrait&&close>0&&v.Point.Z>.35f&&v.Point.Y is >.36f and <.65f)
+            var (self,rig,puff,close,scale)=batch;
+            var pet=self.pet;
+            var weights=self.weights;
+            var bodyRaster=self.bodyRaster;
+            var center=self.center;
+            bool portrait=self.Portrait;
+            for(int i=start;i<stop; ++i)
             {
-                bool left=v.Point.X<0;
-                float x=(Math.Abs(v.Point.X)-(left?.123f:.137f))/.061f;
-                float y=(v.Point.Y-(left?.530f:.503f))/.061f;
-                bodyRaster.Screen[i].Highlight*=1-close*Joint.Smooth(3.2f,1.3f,x*x+.69f*y*y);
+                ref Vertex v = ref pet.Vertices[i];
+                rig.Skin(v,weights[i],out var point,out var normal,puff,close);
+                bodyRaster.Screen[i] = bodyRaster.Project(point, normal, v.UV, scale, center);
+                // The source iris has an embossed rim. The eyelid skinning
+                // softens the geometry when shut, so its old specular ring
+                // should disappear along with it in the large portrait.
+                if(portrait&&close>0&&v.Point.Z>.35f&&v.Point.Y is >.36f and <.65f)
+                {
+                    bool left=v.Point.X<0;
+                    float x=(Math.Abs(v.Point.X)-(left?.123f:.137f))/.061f;
+                    float y=(v.Point.Y-(left?.530f:.503f))/.061f;
+                    bodyRaster.Screen[i].Highlight*=1-close*Joint.Smooth(3.2f,1.3f,x*x+.69f*y*y);
+                }
             }
-        }
+        });
         if(nearEdge) FitSleep(frame);
         bodyRaster.Draw();
         rig.Mouth(bodyRaster,scale,center,close);
@@ -238,7 +271,7 @@ internal sealed partial class Renderer : IDisposable
             (int)MathF.Round(anchor.Y) - image.Height / 2);
     }
 
-    public void Dispose() { bodyRaster.Dispose(); fruitRaster.Dispose(); }
+    public void Dispose() { finger?.Dispose(); bodyRaster.Dispose(); fruitRaster.Dispose(); }
 }
 
 internal sealed partial class Raster

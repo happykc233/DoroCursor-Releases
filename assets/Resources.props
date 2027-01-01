@@ -3,8 +3,9 @@
     <AssetsPath Condition="'$(AssetsPath)' == ''">$(MSBuildThisFileDirectory)</AssetsPath>
   </PropertyGroup>
   <ItemGroup>
-    <RequiredAsset Include="doro.bin;orange.bin;Gallery.png;Orange.ico" />
+    <RequiredAsset Include="doro.bin;orange.bin;finger.bin;Gallery.png;Orange.ico" />
     <EmbeddedResource Include="$(AssetsPath)/doro.bin" LogicalName="doro.bin" />
+    <EmbeddedResource Include="$(AssetsPath)/finger.bin" LogicalName="finger.bin" />
     <EmbeddedResource Include="$(AssetsPath)/orange.bin" LogicalName="orange.bin" />
     <EmbeddedResource Include="$(AssetsPath)/Gallery.png" LogicalName="Gallery.png" />
   </ItemGroup>
